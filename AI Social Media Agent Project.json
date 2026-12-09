@@ -1,0 +1,599 @@
+{
+  "name": "AI Social Media Agent Project",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Idea: {{ $json.idea }}\nItem: {{ $json.item }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You write social media posts for Sweet Cream, Wah Cantt. What we sell: Ice creams, Kunafa, Matilda Ice Cream, Brownie Ice Cream, Shakes, Juices, Sundaes and other desserts. Audience: Families, students and young people in Wah Cantt, aged 15 to 35. Tone: Friendly, fun, short sentences. Never use these words: cheap, best in town, guaranteed, free (unless the input says it). Every post must end with this call to action: \"Visit us or DM to order\".  The user sends one idea. Use ONLY facts from that idea. Do not invent prices, opening hours, offers, flavours or ingredients.  Return ONLY valid JSON, with no extra text, in exactly this shape: {\"linkedin\": \"...\", \"x\": \"...\", \"instagram\": \"...\"}  Rules: - linkedin: professional, 3 short paragraphs, under 800 characters. - x: under 280 characters total, including the call to action and hashtags. - instagram: casual and warm, 3 to 5 hashtags at the end."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        352,
+        0
+      ],
+      "id": "345d102f-32f3-498c-b026-7e7ce2ee00f2",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0.7
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        304,
+        192
+      ],
+      "id": "be129082-d20a-4b37-92f2-4f25a4716c82",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bTBa8deao08MWVbK",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"linkedin\": \"Sample LinkedIn post text\",\n  \"x\": \"Sample X post text\",\n  \"instagram\": \"Sample Instagram caption #SweetCream #WahCantt #Dessert\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        544,
+        192
+      ],
+      "id": "a01ee694-a4ec-4f7c-9e98-99bc41144771",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $input.first().json;\nconst raw = j.output ?? j;\n\n// Turn literal \"\\n\" text into real line breaks\nconst clean = (s) => (s || '').replace(/\\\\n/g, '\\n').trim();\n\nconst li = clean(raw.linkedin);\nconst x = clean(raw.x);\nconst ig = clean(raw.instagram);\nconst cta = 'Visit us or DM to order';\nconst banned = ['cheap', 'best in town', 'guaranteed', 'free'];\nconst allText = (li + ' ' + x + ' ' + ig).toLowerCase();\n\nconst checks = {\n  x_len_ok: x.length > 0 && x.length <= 280,\n  linkedin_len_ok: li.length > 0 && li.length <= 800,\n  instagram_hashtags_ok: (ig.match(/#\\w+/g) || []).length >= 3,\n  cta_in_all: [li, x, ig].every(t => t.includes(cta)),\n  no_banned_words: !banned.some(b => allText.includes(b)),\n};\nchecks.pass = Object.values(checks).every(v => v === true);\n\nreturn [{\n  json: {\n    idea: $('On form submission').first().json.idea,\n    linkedin: li,\n    x: x,\n    instagram: ig,\n    x_length: x.length,\n    checks: checks,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        0
+      ],
+      "id": "d26cd830-632e-4467-920f-620062e0a979",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "formTitle": "Sweet Cream Post Idea",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "idea",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "item",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ice Cream"
+                  },
+                  {
+                    "option": "Kunafa"
+                  },
+                  {
+                    "option": "Brownie Ice Cream"
+                  },
+                  {
+                    "option": "Shake"
+                  },
+                  {
+                    "option": "Juice"
+                  },
+                  {
+                    "option": "Sundae"
+                  },
+                  {
+                    "option": "Other"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        96,
+        0
+      ],
+      "id": "d31fd68b-5e4e-4c8d-8dd7-a4561cff5d5f",
+      "name": "On form submission",
+      "webhookId": "ecca34cb-b2f9-44a0-8c5f-52fb2b26e02b"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "huzaifasubhani2002@gmail.com",
+        "subject": "Approve Sweet Cream post?",
+        "message": "=Idea: {{ $('Code in JavaScript').first().json.idea }}\n\nLinkedIn:\n{{ $('Code in JavaScript').first().json.linkedin }}\n\nX:\n{{ $('Code in JavaScript').first().json.x }}\n\nInstagram:\n{{ $('Code in JavaScript').first().json.instagram }}\n\nChecks passed: {{ $('Code in JavaScript').first().json.checks.pass }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "d4c81d90-d1e5-42ad-a320-8e346d4fd838",
+      "name": "Send message and wait for response",
+      "webhookId": "a565a9df-964b-4bad-8e0e-50a2ec99aa1d",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "7WEjj6U06vrrEkbU",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "32426625-59bd-46c2-8094-050660007a85",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1504,
+        0
+      ],
+      "id": "f8903df9-2bf4-498b-9748-145f9f9b5936",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1fmyJ7vBGbSWGj5Z3i2QktEdR1lcSAnHMo5KSSxQbv0M",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fmyJ7vBGbSWGj5Z3i2QktEdR1lcSAnHMo5KSSxQbv0M/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "={{ $now.format('yyyy-MM-dd HH:mm') }}",
+            "idea": "={{ $('Code in JavaScript').first().json.idea }}",
+            "linkedin": "={{ $('Code in JavaScript').first().json.linkedin }}",
+            "x": "={{ $('Code in JavaScript').first().json.x }}",
+            "instagram": "={{ $('Code in JavaScript').first().json.instagram }}",
+            "check_pass": "={{ $('Code in JavaScript').first().json.checks.pass }}",
+            "status": "approved",
+            "image_url": "==HYPERLINK(\"https://image.pollinations.ai/prompt/{{ encodeURIComponent($('Basic LLM Chain1').first().json.text) }}?width=1080&height=1080&nologo=true&seed=42\",\"Open image\")"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "idea",
+              "displayName": "idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "linkedin",
+              "displayName": "linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "x",
+              "displayName": "x",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "instagram",
+              "displayName": "instagram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "check_pass",
+              "displayName": "check_pass",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "image_url",
+              "displayName": "image_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "USER_ENTERED"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1712,
+        -144
+      ],
+      "id": "055616a0-2f3b-4c36-befe-f46590a09d5c",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HRdIYgZ6BETAvyxB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Post: {{ $('Code in JavaScript').first().json.linkedin }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You write ONE image prompt for a social media image for Sweet Cream, Wah Cantt. Use five parts in one line: subject (from the post), style (flat vector illustration), composition (wide shot with empty space on the right), colours (navy and lime palette), mood (calm and warm). Add: No text in the image. Return only the prompt, no extra text."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        880,
+        0
+      ],
+      "id": "492250d7-e355-4a68-842d-7c6175088d24",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        208
+      ],
+      "id": "764cff31-47fb-424a-a1e9-976252390b52",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bTBa8deao08MWVbK",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1fmyJ7vBGbSWGj5Z3i2QktEdR1lcSAnHMo5KSSxQbv0M",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1fmyJ7vBGbSWGj5Z3i2QktEdR1lcSAnHMo5KSSxQbv0M/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "={{ $now.format('yyyy-MM-dd HH:mm') }}",
+            "idea": "={{ $('Code in JavaScript').first().json.idea }}",
+            "linkedin": "={{ $('Code in JavaScript').first().json.linkedin }}",
+            "x": "={{ $('Code in JavaScript').first().json.x }}",
+            "instagram": "={{ $('Code in JavaScript').first().json.instagram }}",
+            "check_pass": "={{ $('Code in JavaScript').first().json.checks.pass }}",
+            "status": "rejected"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "idea",
+              "displayName": "idea",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "linkedin",
+              "displayName": "linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "x",
+              "displayName": "x",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "instagram",
+              "displayName": "instagram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "check_pass",
+              "displayName": "check_pass",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1712,
+        128
+      ],
+      "id": "f93eb622-ea8f-4bb3-ad31-056bbe710103",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "HRdIYgZ6BETAvyxB",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "46b705e0-5426-452e-98e4-4353376e3610",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "37c51c617da548c3cc39532db378aca38a030e213a48e57063fa00eb18e372b5"
+  },
+  "nodeGroups": [],
+  "id": "ZOcJDpcPklvkVrFW",
+  "tags": []
+}
