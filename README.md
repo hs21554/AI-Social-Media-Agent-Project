@@ -103,8 +103,10 @@ I ran 10 different ideas through the workflow and checked the results in the she
 - Model output can vary between runs, so every draft set is checked by the Code node.
 
 ## Demo video
+`https://www.loom.com/share/6cead3e0b8604973a8e7a199131430a4`
 
-[Link to the 2-minute demo video]
+## Google Sheet Link
+`https://docs.google.com/spreadsheets/d/1fmyJ7vBGbSWGj5Z3i2QktEdR1lcSAnHMo5KSSxQbv0M/edit?usp=sharing`
 
 ## Files
 
